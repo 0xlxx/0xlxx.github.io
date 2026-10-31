@@ -34,6 +34,124 @@ const root = process.cwd()
 const dist = resolve(root, 'dist')
 const template = readFileSync(resolve(dist, 'index.html'), 'utf8')
 
+/**
+ * 字体子集清单由 scripts/subset-fonts.py 生成。这里只用它做一件事：
+ * 如果某页会渲染 extended 字体里的字符，就给这一页加 preload，
+ * 让字体和 core 一样赶在 font-display: optional 的窗口内到达。
+ * 否则 extended 文件由 unicode-range 按需触发，不需要 preload。
+ */
+interface FontManifest {
+  fonts: Record<
+    string,
+    {
+      family: string
+      files: Record<'core' | 'extended', { file: string; codepoints: number[] }>
+    }
+  >
+}
+
+const fontManifest = JSON.parse(
+  readFileSync(resolve(root, 'src/assets/fonts/subset-manifest.json'), 'utf8'),
+) as FontManifest
+
+const extendedCodepoints = {
+  newsreader: new Set(fontManifest.fonts.newsreader.files.extended.codepoints),
+  mono: new Set(fontManifest.fonts['jetbrains-mono'].files.extended.codepoints),
+}
+
+/** 构建后的文件名带 hash；在 dist/assets 里按前缀找。 */
+function hashedFont(prefix: string): string | undefined {
+  return readdirSync(resolve(dist, 'assets')).find(
+    (file) => file.startsWith(`${prefix}-`) && file.endsWith('.woff2'),
+  )
+}
+
+const extendedFonts = {
+  newsreader: hashedFont('newsreader-extended'),
+  mono: hashedFont('jetbrains-mono-extended'),
+}
+
+function usesCodepoint(text: string, codepoints: Set<number>): boolean {
+  for (const char of text) {
+    const codepoint = char.codePointAt(0)
+    if (codepoint !== undefined && codepoints.has(codepoint)) return true
+  }
+  return false
+}
+
+/**
+ * 从 Markdown 源码里分出「正文」和「代码」两段文本，用来判断这页要不要
+ * preload extended 字体。直接看渲染后的 HTML 会把 KaTeX MathML 里的
+ * `′` 等公式字符也算进正文，导致含公式的页面无谓地下载 Newsreader extended。
+ */
+function postSourceText(post: PostIndexEntry): { prose: string; code: string } {
+  const source = readFileSync(resolve(root, post.modulePath.replace(/^\//, '')), 'utf8')
+  let body = source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+  const code: string[] = []
+  // 围栏代码块、行内代码、以及 Markdown 里直接写的 <code>。
+  body = body.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1\s*$/gm, (match) => {
+    code.push(match)
+    return ''
+  })
+  body = body.replace(/(`+)([^`\n]*?)\1/g, (_match, _fence: string, inner: string) => {
+    code.push(inner)
+    return ''
+  })
+  body = body.replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_match, inner: string) => {
+    code.push(inner)
+    return ''
+  })
+  // 公式交给 KaTeX，正文检测不再看它。
+  body = body.replace(/^ {0,3}\$\$[\s\S]*?\$\$\s*$/gm, '')
+  body = body.replace(/\$\$[\s\S]*?\$\$/g, '')
+  body = body.replace(/(?<!\$)\$(?![\s$])([^\n$]*?)(?<! )\$(?!\$)/g, '')
+  return { prose: body, code: code.join('\n') }
+}
+
+function fontPreload(file: string | undefined): string {
+  return file
+    ? `<link rel="preload" href="/assets/${file}" as="font" type="font/woff2" crossorigin />`
+    : ''
+}
+
+/** 只 preload 这页真的会画出来的 extended 字体。 */
+function extendedPreload(displayText: string, codeText: string): string {
+  const links: string[] = []
+  if (usesCodepoint(displayText, extendedCodepoints.newsreader)) {
+    links.push(fontPreload(extendedFonts.newsreader))
+  }
+  if (usesCodepoint(codeText, extendedCodepoints.mono)) {
+    links.push(fontPreload(extendedFonts.mono))
+  }
+  return links.filter(Boolean).join('\n    ')
+}
+
+/** 共享外壳（导航/页脚）在每一页都渲染，把它的源码也算进 display 文本。 */
+function sharedUiText(): string {
+  const components = resolve(root, 'src/components')
+  let text = readFileSync(resolve(root, 'src/app.tsx'), 'utf8')
+  try {
+    for (const file of readdirSync(components)) {
+      if (file.endsWith('.tsx') || file.endsWith('.ts')) {
+        text += readFileSync(resolve(components, file), 'utf8')
+      }
+    }
+  } catch {
+    // 没有 components 目录时只算 app.tsx。
+  }
+  return text
+}
+
+function routeUiText(file: string): string {
+  try {
+    return readFileSync(resolve(root, `src/routes/${file}.tsx`), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+const sharedUi = sharedUiText()
+
 const START = '<!--seo:start-->'
 const END = '<!--seo:end-->'
 if (!template.includes(START) || !template.includes(END)) {
@@ -141,19 +259,36 @@ const katexLink = katexCss
   ? `<noscript><link rel="stylesheet" href="/assets/${katexCss}" /></noscript>`
   : ''
 
-const routes: Array<{ file: string; seo: SeoInput; fallback: string; head?: string }> = [
+const homeText = sharedUi + routeUiText('blog') + posts.map((post) => post.title).join('')
+const aboutText = sharedUi + routeUiText('about')
+const projectsText = sharedUi + routeUiText('projects') + PROJECTS.map((project) => project.name).join('')
+const notFoundText = sharedUi + routeUiText('not-found')
+
+const routes: Array<{
+  file: string
+  seo: SeoInput
+  fallback: string
+  head?: string
+  displayText: string
+  codeText: string
+}> = [
   {
     file: 'about',
     seo: { path: '/about', title: '关于', description: ABOUT_DESCRIPTION },
     fallback: aboutFallback(),
+    displayText: aboutText,
+    codeText: '',
   },
   {
     file: 'projects',
     seo: { path: '/projects', title: '项目', description: PROJECTS_DESCRIPTION },
     fallback: projectsFallback(),
+    displayText: projectsText,
+    codeText: '',
   },
   ...posts.map((post) => {
     const body = postBody(post)
+    const text = postSourceText(post)
     return {
       file: `blog/${post.slug}`,
       seo: {
@@ -166,6 +301,8 @@ const routes: Array<{ file: string; seo: SeoInput; fallback: string; head?: stri
       },
       fallback: postFallback(post, body),
       ...(body.includes('class="katex"') && katexLink ? { head: katexLink } : {}),
+      displayText: sharedUi + routeUiText('post') + post.title + text.prose,
+      codeText: text.code,
     }
   }),
 ]
@@ -184,20 +321,27 @@ function write(file: string, body: string): void {
   writeFileSync(target, body)
 }
 
-write('index.html', renderPage(home, homeFallback()))
-write('404.html', renderPage(notFound, notFoundFallback()))
+function pageHead(extra: string | undefined, displayText: string, codeText: string): string {
+  return [extra, extendedPreload(displayText, codeText)].filter(Boolean).join('\n    ')
+}
+
+write('index.html', renderPage(home, homeFallback(), pageHead('', homeText, '')))
+write('404.html', renderPage(notFound, notFoundFallback(), pageHead('', notFoundText, '')))
 
 for (const route of routes) {
   const file = mode === 'pages' ? `${route.file}/index.html` : `${route.file}.html`
-  write(file, renderPage(route.seo, route.fallback, route.head))
+  write(
+    file,
+    renderPage(route.seo, route.fallback, pageHead(route.head, route.displayText, route.codeText)),
+  )
 }
 
 if (mode === 'pages') {
   // `/blog` 是列表页的旧别名，canonical 仍收敛到首页。
-  write('blog/index.html', renderPage(home, homeFallback()))
+  write('blog/index.html', renderPage(home, homeFallback(), pageHead('', homeText, '')))
   write('.nojekyll', '')
 } else {
-  write('blog.html', renderPage(home, homeFallback()))
+  write('blog.html', renderPage(home, homeFallback(), pageHead('', homeText, '')))
 }
 
 console.log(`seo: ${mode} — ${routes.length + 2} pages`)

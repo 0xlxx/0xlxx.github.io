@@ -35,6 +35,8 @@
 - `bun run typecheck`：运行 `tsc --noEmit`。
 - `bun run deploy`：构建并发布到 Cloudflare Workers Static Assets。
 - `bun run new "标题" [--summary "…"]`：新建文章脚手架。
+- `bun run fonts:subset`：手动重生成自托管字体子集（**不参与构建**）。
+- `bun run fonts:check`：校验已提交的字体子集 / CSS / manifest 是否最新。
 - `bun run plugin:build` / `plugin:install [vault]`：构建并安装 Obsidian 插件（默认装进 `content/`）。
 
 #### 部署
@@ -66,6 +68,27 @@
 - `draft: 'true'` 的文章会被 `readIndex` 过滤，草稿不进入列表、RSS、sitemap 与静态路由。
 - 构建期由 `src/content/image-path.ts` 把 `../images/…` 归一为 `/images/…`，文章首图、
   og:image 和 `<noscript>` 回退都走这条规则。
+
+#### 字体子集
+
+- `scripts/subset-fonts.py` 是唯一入口；Vite 构建不会调用它。源字体固定到 google/fonts 的
+  具体 commit 并校验 SHA-256，缓存在 `.font-cache/`（已 gitignore）。
+- 输出 `src/assets/fonts/{newsreader,jetbrains-mono}-{core,extended}.woff2`、
+  `src/styles/fonts.css`、`src/assets/fonts/subset-manifest.json`，全部提交。
+- Newsreader 实例化 `opsz=16`、`wght` 去掉未使用的 200–400（保留 400–800，
+  CSS 仍只声明 400–500）；JetBrains Mono 保留 400–500 variable。不要随手把
+  Newsreader 的右端点缩到 500，或把 JetBrains Mono 固定成静态实例：前者会重新
+  归一化轴坐标、让 500 权重出现像素差，后者会改变 Chromium 的亚像素步进，
+  13px 的日期/代码会出现可测的相位差。
+- `post` 表必须保留 glyph names（脚本里 `glyph_names=True`）。改成格式 3 后，
+  Chrome/macOS 在小字号下会换一套栅格化参数，16px 文字明显变细。
+- core 在 `index.html` 里 preload；extended 由 `unicode-range` 按需加载。
+  `scripts/generate-seo-html.ts` 会按页面实际渲染的正文/代码字符，给需要 extended 的
+  页面补 preload（KaTeX 公式里的字符不算正文）。
+- 新增文章或界面文案用到新字符后手动重跑；脚本会把“当前用到的字符”并进 core。
+  没重跑时新字符落在 extended 里，页面仍能显示，但会多一次字体请求，且 core/ext
+  分界处可能少几个 kerning 对。
+- 保留 ASCII + Latin-1 + Latin Extended-A；中文继续交给系统字体，不要塞进 webfont。
 
 #### 编码风格与命名约定
 

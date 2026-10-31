@@ -27,9 +27,24 @@ bun run preview    # 预览构建产物
 bun run typecheck  # tsc --noEmit
 bun run deploy     # 构建并发布到 Cloudflare
 bun run new "标题" # 新建文章脚手架（可加 --summary "摘要"）
+bun run fonts:subset # 手动重生成字体子集（不参与构建）
+bun run fonts:check  # 校验已提交的字体子集是否最新
 bun run plugin:build   # 构建 Obsidian 插件
 bun run plugin:install # 装进 content/ vault（可传 vault 路径）
 ```
+
+## 字体
+
+正文与代码字体是自托管的 Newsreader / JetBrains Mono 子集，按站点实际用到的字符裁剪：
+
+- `src/styles/fonts.css`、`src/assets/fonts/subset-manifest.json` 和四个 `*.woff2`
+  都由 `scripts/subset-fonts.py` 生成，不要手改。
+- 每个字族拆成 core / extended 两个文件：core 在 `index.html` 里 preload；
+  extended 用 `unicode-range` 按需请求，只有页面真的出现其中字符时才会下载。
+- 保留 ASCII、Latin-1、Latin Extended-A 与站点用到的标点；中文继续交给系统字体。
+- 构建不会跑字体处理。新增文章或界面文案用到新字符后手动运行
+  `bun run fonts:subset`；否则新字符会落在 extended 文件里（仍能显示，只是多一次请求）。
+- `bun run fonts:check` 用于确认提交的字体与脚本输出一致。
 
 ## 目录
 

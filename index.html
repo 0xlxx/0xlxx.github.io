@@ -10,18 +10,19 @@
     <link rel="apple-touch-icon" href="/icon.png" />
     <!--
       正文是客户端渲染的，字体只有在 JS 画出文字后才会被发现；等 CSS 再解析字体又把这条链拉长。
-      这里让字体和 CSS/JS 并行下载（crossorigin 必须与 @font-face 的取字体模式一致，否则会重复请求）。
+      这里让 core 字体和 CSS/JS 并行下载（crossorigin 必须与 @font-face 的取字体模式一致，否则会重复请求）。
+      extended 字体不在全局 preload：只有页面用到里面的字符时，构建脚本才给那一页加 preload。
     -->
     <link
       rel="preload"
-      href="/src/assets/fonts/newsreader-latin.woff2"
+      href="/src/assets/fonts/newsreader-core.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
     <link
       rel="preload"
-      href="/src/assets/fonts/jetbrains-mono-latin.woff2"
+      href="/src/assets/fonts/jetbrains-mono-core.woff2"
       as="font"
       type="font/woff2"
       crossorigin

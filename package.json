@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "deploy": "bun run build && wrangler deploy",
     "typecheck": "tsc --noEmit",
+    "fonts:subset": "uv run --with fonttools --with brotli python scripts/subset-fonts.py",
+    "fonts:check": "uv run --with fonttools --with brotli python scripts/subset-fonts.py --check",
     "new": "bun scripts/new-post.ts",
     "plugin:build": "bun build obsidian-plugin/src/main.ts --format=cjs --outfile=obsidian-plugin/main.js --external=obsidian --target=node --minify",
     "plugin:typecheck": "tsc -p obsidian-plugin/tsconfig.json --noEmit",
