@@ -4,7 +4,7 @@
  * 主题切换靠覆盖同名变量完成，不需要生成第二套 class。
  */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 
   --color-bg: oklch(0.99 0 0);
   --color-bg-elevated: oklch(1 0 0);
@@ -76,8 +76,19 @@
   --gutter-page: clamp(2.5rem, 10vw, 8rem);
 }
 
-html[data-theme='dark'] {
+/*
+ * 手动覆盖写在 <meta name="color-scheme"> 里；meta 只是表现层提示，必须显式映射回
+ * CSS，否则上面 :root 的 `light dark` 会把它盖掉（浏览器原生 UI 就不跟着变）。
+ */
+:root:has(> head > meta[name='color-scheme'][content='light']) {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
   color-scheme: dark;
+}
+
+html[data-theme='dark'] {
 
   --color-bg: oklch(0.16 0.02 265);
   --color-bg-elevated: oklch(0.2 0.02 265);

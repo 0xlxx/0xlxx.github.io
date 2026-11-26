@@ -4,8 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fdfdfd" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1117" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fdfdfd" />
     <link rel="icon" href="/icon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon.png" />
     <!--
@@ -51,18 +50,29 @@
         let preference = 'system'
         try {
           const stored = localStorage.getItem('theme')
-          if (stored === 'light' || stored === 'dark' || stored === 'system') preference = stored
+          if (stored === 'light' || stored === 'dark') preference = stored
+          // 旧版本把「跟随系统」存成了字符串；现在用“删除键”表达跟随系统。
+          else if (stored === 'system') localStorage.removeItem('theme')
         } catch {
           // 隐私模式读不到 localStorage，按跟随系统处理。
         }
         const dark =
           preference === 'dark' ||
           (preference === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        const theme = dark ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+
+        // meta 的 color-scheme 决定滚动条/表单等原生 UI；theme-color 决定移动端地址栏。
+        const scheme = document.querySelector('meta[name="color-scheme"]')
+        if (scheme) scheme.content = preference === 'system' ? 'light dark' : preference
+        const color = document.querySelector('meta[name="theme-color"]')
+        if (color) color.content = dark ? '#0f1117' : '#fdfdfd'
       })()
     </script>
   </head>
   <body>
+    <!-- 键盘用户绕过导航；目标 main 带 tabindex="-1"，读屏会跟着落点。 -->
+    <a class="skip-link" href="#main">跳到正文</a>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

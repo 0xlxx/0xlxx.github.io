@@ -3,6 +3,7 @@ import {
   createElement,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ElementDescriptor,
@@ -26,7 +27,7 @@ import {
   takeTransitionOffset,
 } from './router'
 import { SITE_DESCRIPTION, SITE_TITLE } from './site'
-import { cycleTheme, themeStore, watchSystemTheme } from './theme'
+import { resolveTheme, themeStore, toggleTheme, watchStoredTheme, watchSystemTheme } from './theme'
 import type { ThemePreference } from './theme'
 import { ThemeIcon } from './components/theme-icon'
 
@@ -56,11 +57,14 @@ const pageLoaders: Record<PageRoute, () => Promise<PageRenderer>> = {
   },
 }
 
-/* 主题按钮的 aria 文案：说明当前偏好，并暗示点击可切换。 */
-const THEME_LABELS: Record<ThemePreference, string> = {
-  light: '主题：亮色（点击切换）',
-  dark: '主题：暗色（点击切换）',
-  system: '主题：跟随系统（点击切换）',
+/* 主题按钮的 aria 文案：说明当前状态，并暗示点击会切到哪一边。 */
+function themeLabel(preference: ThemePreference): string {
+  const theme = resolveTheme(preference)
+  const current = theme === 'dark' ? '暗色' : '亮色'
+  const next = theme === 'dark' ? '亮色' : '暗色'
+  return preference === 'system'
+    ? `当前跟随系统（${current}），点击切换到${next}主题`
+    : `当前${current}，点击切换到${next}主题`
 }
 
 const s = stylex.create({
@@ -209,6 +213,9 @@ export function App() {
           : 'notFound'
   const [loadedPage, setLoadedPage] = useState<{ route: PageRoute; render: PageRenderer } | null>(null)
   const [failedRoute, setFailedRoute] = useState<PageRoute | null>(null)
+  // 首屏不抢焦点；之后每次路由提交，等页面渲染出来再把焦点交给新标题。
+  const lastPath = useRef(path)
+  const pendingFocus = useRef(false)
   const renderPage = loadedPage?.route === pageRoute ? loadedPage.render : null
   const routeLoadFailed = failedRoute === pageRoute
 
@@ -281,6 +288,25 @@ export function App() {
     acknowledgeRouteCommit(path)
   }, [path, renderPage, routeLoadFailed])
 
+  /*
+   * SPA 换页不会刷新文档，读屏用户还停在旧页面的链接上。
+   * 路由提交、新页面挂载后把焦点移到 h1：读屏会读出新标题，Tab 也从正文开始。
+   * preventScroll 保留 router 自己的滚动恢复。
+   */
+  useLayoutEffect(() => {
+    if (path !== lastPath.current) {
+      lastPath.current = path
+      pendingFocus.current = true
+    }
+    if (!pendingFocus.current || !renderPage) return
+
+    const heading = document.querySelector<HTMLElement>('[data-page-content] h1')
+    if (!heading) return
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+    pendingFocus.current = false
+  }, [path, renderPage])
+
   // 给文章首图提前发起请求，避免必须等 Markdown 正文解析后浏览器才发现 LCP 图片。
   useLayoutEffect(() => {
     const existing = document.querySelector<HTMLLinkElement>('link[data-post-image-preload]')
@@ -318,8 +344,15 @@ export function App() {
     // 文章的配图与日期决定分享卡片，单独列进依赖，避免整篇正文变化时重跑。
   }, [path, home, title, description, pageRoute, post?.image, post?.socialImage, post?.date])
 
-  // 偏好为「跟随系统」时，系统在明暗之间切换要即时反映到页面。
-  useEffect(() => watchSystemTheme(), [])
+  // 跟随系统时随系统切换；另一个标签页改主题时也同步过来。
+  useEffect(() => {
+    const stopSystem = watchSystemTheme()
+    const stopStorage = watchStoredTheme()
+    return () => {
+      stopSystem()
+      stopStorage()
+    }
+  }, [])
 
   return (
     <div {...stylex.props(s.page)}>
@@ -349,15 +382,15 @@ export function App() {
         </div>
         <button
           type="button"
-          onClick={cycleTheme}
-          aria-label={THEME_LABELS[preference]}
+          onClick={toggleTheme}
+          aria-label={themeLabel(preference)}
           {...stylex.props(s.toggle)}
         >
-          <ThemeIcon theme={preference} />
+          <ThemeIcon theme={resolveTheme(preference)} />
         </button>
       </nav>
       <div {...stylex.props(s.divider)} aria-hidden="true" />
-      <main {...stylex.props(s.main)}>
+      <main id="main" tabindex={-1} {...stylex.props(s.main)}>
         {/*
          * 过渡的位置补偿挂在这一层：transform 不参与布局，main 的盒子不会被带着动，
          * 浏览器算出的转场几何才和上一帧一致。

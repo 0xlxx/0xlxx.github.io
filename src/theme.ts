@@ -6,22 +6,27 @@ export type Theme = 'light' | 'dark'
 export type ThemePreference = Theme | 'system'
 
 const STORAGE_KEY = 'theme'
-/** 单按钮切换三种偏好时的循环顺序。 */
-const PREFERENCES: ThemePreference[] = ['light', 'dark', 'system']
+/** 浏览器 UI（地址栏、状态栏）跟随的页面背景色。 */
+const THEME_COLORS: Record<Theme, string> = {
+  light: '#fdfdfd',
+  dark: '#0f1117',
+}
 
 function systemTheme(): Theme {
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 /**
- * 用户偏好：先看 localStorage，取不到就跟随系统。
- * 这段取值逻辑与 index.html 的内联脚本是同一套——那份负责首帧就定好主题，避免闪一下。
+ * 用户偏好：localStorage 里只有显式的 light / dark；没有值（或旧版的 'system'）
+ * 都表示跟随系统。这段取值逻辑与 index.html 的内联脚本是同一套。
  */
 function readPreference(): ThemePreference {
   if (typeof document === 'undefined') return 'system'
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === 'light' || stored === 'dark' || stored === 'system') return stored
+    if (stored === 'light' || stored === 'dark') return stored
+    // 旧版本把「跟随系统」也存了进去；现在用“删除键”表达跟随系统。
+    if (stored === 'system') localStorage.removeItem(STORAGE_KEY)
   } catch {
     // 隐私模式读不到 localStorage，按系统偏好走。
   }
@@ -36,26 +41,47 @@ export function resolveTheme(preference: ThemePreference): Theme {
 /** 用户主题偏好，主题按钮据此显示状态。 */
 export const themeStore = createStore<ThemePreference>(readPreference())
 
-/** 把生效主题写到 <html>，tokens.css 里 `html[data-theme='dark']` 那套变量据此覆盖。 */
+/**
+ * 主题有两个消费者：tokens.css 里的 `html[data-theme]` 负责页面颜色，
+ * `<meta name="color-scheme">` 负责浏览器原生 UI。两边必须一起更新，
+ * 否则出现「页面是暗的、滚动条/表单还是亮的」。
+ */
+function syncDocumentTheme(preference: ThemePreference, theme: Theme): void {
+  document.documentElement.dataset.theme = theme
+
+  const scheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+  if (scheme) scheme.content = preference === 'system' ? 'light dark' : preference
+
+  const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (color) color.content = THEME_COLORS[theme]
+}
+
+/** 把生效主题写到 DOM；meta 的映射见 tokens.css 里的 `:has()` 规则。 */
 export function applyTheme(preference: ThemePreference): void {
-  document.documentElement.dataset.theme = resolveTheme(preference)
+  if (typeof document === 'undefined') return
+  syncDocumentTheme(preference, resolveTheme(preference))
 }
 
 export function setTheme(preference: ThemePreference): void {
   themeStore.set(preference)
-  if (typeof document === 'undefined') return
   applyTheme(preference)
   try {
-    localStorage.setItem(STORAGE_KEY, preference)
+    // 「跟随系统」不落存储：系统换主题时页面要跟着换，不能钉死成当前值。
+    if (preference === 'system') localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, preference)
   } catch {
     // 隐私模式或存储被禁用时，本次会话内主题依然生效。
   }
 }
 
-/** 按 light → dark → system 循环，供单个按钮切换三种偏好。 */
-export function cycleTheme(): void {
-  const current = themeStore.get()
-  setTheme(PREFERENCES[(PREFERENCES.indexOf(current) + 1) % PREFERENCES.length])
+/**
+ * 单按钮在「系统」和「当前亮暗的反面」之间切换。
+ * 目标如果正好等于系统偏好，就回到跟随系统，而不是把系统值钉死。
+ */
+export function toggleTheme(): void {
+  const current = resolveTheme(themeStore.get())
+  const target: Theme = current === 'dark' ? 'light' : 'dark'
+  setTheme(target === systemTheme() ? 'system' : target)
 }
 
 /**
@@ -69,4 +95,16 @@ export function watchSystemTheme(): () => void {
   }
   query.addEventListener('change', onChange)
   return () => query.removeEventListener('change', onChange)
+}
+
+/** 另一个标签页切换主题时，当前页面的偏好与 DOM 也要跟上。 */
+export function watchStoredTheme(): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== STORAGE_KEY) return
+    const preference = readPreference()
+    themeStore.set(preference)
+    applyTheme(preference)
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
 }

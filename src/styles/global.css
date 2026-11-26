@@ -86,6 +86,35 @@
   }
 
   /*
+   * 跳过导航链接：默认在视口外，键盘聚焦后滑入。
+   * 目标是 <main id="main" tabindex="-1">，焦点和读屏游标都落到正文。
+   */
+  .skip-link {
+    position: fixed;
+    inset-block-start: var(--space-m);
+    inset-inline-start: var(--space-m);
+    z-index: 100;
+    padding: var(--space-2xs) var(--space-s);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-s);
+    background: var(--color-bg-elevated);
+    color: var(--color-fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-s);
+    transform: translateY(calc(-100% - var(--space-l)));
+    transition: transform 160ms ease;
+  }
+
+  .skip-link:focus-visible {
+    transform: none;
+  }
+
+  /* 跳转目标不是交互控件，焦点环只会在整块正文外画一圈。 */
+  #main:focus {
+    outline: none;
+  }
+
+  /*
    * 禁用 JavaScript 时显示的静态回退（构建期生成在 <noscript> 里）。
    * 启用脚本时浏览器根本不渲染它，所以这些规则只影响无 JS 读者与爬虫看到的页面。
    */
