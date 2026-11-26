@@ -34,7 +34,7 @@
 - `bun run preview`：本地预览构建产物。
 - `bun run typecheck`：运行 `tsc --noEmit`。
 - `bun run deploy`：构建并发布到 Cloudflare Workers Static Assets。
-- `bun run new "标题" [--summary "…"]`：新建文章脚手架。
+- `bun run new "标题" [--summary "…"] [--publish]`：新建文章脚手架，默认草稿。
 - `bun run fonts:subset`：手动重生成自托管字体子集（**不参与构建**）。
 - `bun run fonts:check`：校验已提交的字体子集 / CSS / manifest 是否最新。
 - `bun run plugin:build` / `plugin:install [vault]`：构建并安装 Obsidian 插件（默认装进 `content/`）。
@@ -65,7 +65,8 @@
 - Obsidian vault 只覆盖 `content/`：文章在 `content/posts/`，图片在 `content/images/<文章名>/`，
   正文用相对路径 `../images/…`（预览可用）。站点仍从 `/images/…` 提供图片：开发时由
   `build/content-images.ts` 中间件映射，构建时拷进 `dist/images`。
-- `draft: 'true'` 的文章会被 `readIndex` 过滤，草稿不进入列表、RSS、sitemap 与静态路由。
+- `draft: 'true'` 的文章在生产构建会被 `readIndex` 过滤；开发服务器（`vite serve`）仍包含草稿，
+  方便本地预览。
 - 构建期由 `src/content/image-path.ts` 把 `../images/…` 归一为 `/images/…`，文章首图、
   og:image 和 `<noscript>` 回退都走这条规则。
 

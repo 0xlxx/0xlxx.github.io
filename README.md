@@ -26,7 +26,7 @@ bun run build:pages # 构建 GitHub Pages 版本（路由写成目录下的 inde
 bun run preview    # 预览构建产物
 bun run typecheck  # tsc --noEmit
 bun run deploy     # 构建并发布到 Cloudflare
-bun run new "标题" # 新建文章脚手架（可加 --summary "摘要"）
+bun run new "标题" # 新建草稿（可加 --summary "摘要" / --publish 直接发布）
 bun run fonts:subset # 手动重生成字体子集（不参与构建）
 bun run fonts:check  # 校验已提交的字体子集是否最新
 bun run plugin:build   # 构建 Obsidian 插件
@@ -73,7 +73,7 @@ src/
 三种方式，frontmatter 与文件名规则只在 `src/content/post-template.ts` 实现一次：
 
 ```bash
-bun run new "文章标题" --summary "列表页显示的一句话摘要"
+bun run new "文章标题" --summary "列表页显示的一句话摘要"   # 默认草稿；加 --publish 直接发布
 ```
 
 也可以在 Obsidian 里用插件（见下），或手写文件：
@@ -90,7 +90,8 @@ slug: 可选的-url-slug
 ```
 
 `slug` 缺省时用文件名。文章索引在构建期生成，正文在打开文章时才下载。
-加 `draft: true` 可以让稿子留在仓库里但不发布（不进列表、RSS、sitemap 和静态路由）。
+默认创建的稿子带 `draft: true`：留在仓库但不发布（不进列表、RSS、sitemap 和静态路由），
+`bun run dev` 的本地预览仍能看到；写完后删掉这行，或用插件里的「切换草稿状态」发布。
 
 公式支持行内 `$…$` 与块级 `$$…$$`：KaTeX 只在文章真的含公式时才会被加载。
 
@@ -106,7 +107,13 @@ bun run plugin:install   # 自动装进 content/.obsidian/plugins/blog-author
 
 在 Obsidian 的第三方插件里启用 **Blog Author** 后：
 
-- 命令面板 →「新建博客文章」：填标题/摘要，自动生成 `content/posts/<标题>.md` 并打开；
+- 命令面板 →「新建博客文章」：填标题/摘要，默认存为草稿，自动生成
+  `content/posts/<标题>.md` 并把光标放到正文开头；
+- 命令「切换草稿状态」：在草稿 / 已发布之间切换；草稿不进入列表、RSS、sitemap，
+  但 `bun run dev` 的本地预览仍能看到；
+- 命令「检查当前文章」：发布前检查标题、摘要、日期、图片是否存在、草稿状态；
+- 命令「打开本地预览」：按设置里的预览地址打开当前文章的本地页面；
+- 状态栏显示当前文章的草稿状态、字数和预计阅读时间；
 - 正文里粘贴或拖入图片：存到 `content/images/<文章名>/`，光标处插入
   `![](../images/…)`，光标停在方括号里方便补 alt；
 - 相对路径在 Obsidian 里能直接预览；站点仍从 `/images/…` 提供图片，

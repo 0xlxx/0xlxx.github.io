@@ -21,7 +21,7 @@ const source = resolve(process.cwd(), 'obsidian-plugin')
 const target = resolve(vault, '.obsidian/plugins/blog-author')
 mkdirSync(target, { recursive: true })
 
-for (const file of ['manifest.json', 'main.js']) {
+for (const file of ['manifest.json', 'main.js', 'styles.css']) {
   const from = resolve(source, file)
   if (!existsSync(from)) {
     console.error(`缺少 ${from}，先运行 bun run plugin:build`)

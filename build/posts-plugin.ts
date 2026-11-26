@@ -40,14 +40,14 @@ function socialImageFor(image: string): string | undefined {
   return existsSync(resolve(process.cwd(), 'content', png.replace(/^\//, ''))) ? png : undefined
 }
 
-export function readIndex(dir: string): PostIndexEntry[] {
+export function readIndex(dir: string, options: { includeDrafts?: boolean } = {}): PostIndexEntry[] {
   return readdirSync(dir)
     .filter((file) => ['.md', '.mdx'].includes(extname(file)))
     .flatMap<PostIndexEntry>((file) => {
       const source = readFileSync(resolve(dir, file), 'utf8')
       const frontmatter = parseFrontmatter(source)
       // 草稿留在仓库里但不进索引，因此不会出现在列表、RSS、sitemap 和静态路由里。
-      if (frontmatter.draft === 'true') return []
+      if (!options.includeDrafts && frontmatter.draft === 'true') return []
       const slug = frontmatter.slug || basename(file, extname(file))
       // Obsidian 里写的是 `../images/…`（预览能看），统一归一成站点用的 `/images/…`。
       const image = [...source.matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)/g)]
@@ -73,13 +73,18 @@ export function readIndex(dir: string): PostIndexEntry[] {
  */
 export function posts(dir = 'content/posts'): Plugin {
   const absolute = resolve(process.cwd(), dir)
+  // 开发服务器把草稿也放进索引，作者才能预览还没发布的文章；生产构建仍排除。
+  let includeDrafts = false
   return {
     name: 'blog:posts',
+    configResolved(config) {
+      includeDrafts = config.command === 'serve'
+    },
     transformIndexHtml: {
       order: 'post',
       handler(_html, context) {
         const bundle = context.bundle
-        const posts = readIndex(absolute)
+        const posts = readIndex(absolute, { includeDrafts })
         const routePath = (slug: string) => encodeURI(`/blog/${slug}`)
         const findChunk = (sourcePath: string, base: string) =>
           bundle &&
@@ -130,7 +135,7 @@ export function posts(dir = 'content/posts'): Plugin {
     },
     load(id) {
       if (id !== RESOLVED_ID) return null
-      return `export const posts = ${JSON.stringify(readIndex(absolute))}`
+      return `export const posts = ${JSON.stringify(readIndex(absolute, { includeDrafts }))}`
     },
   }
 }

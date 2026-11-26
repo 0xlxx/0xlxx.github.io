@@ -21,8 +21,14 @@ function quoted(value: string): string {
   return `'${value.replace(/'/g, '’')}'`
 }
 
-export function postFrontmatter(input: { title: string; summary: string; date: string }): string {
-  return `---\ntitle: ${quoted(input.title)}\npublishedAt: ${quoted(input.date)}\nsummary: ${quoted(input.summary)}\n---\n`
+export function postFrontmatter(input: {
+  title: string
+  summary: string
+  date: string
+  draft?: boolean
+}): string {
+  const draft = input.draft ? "draft: 'true'\n" : ''
+  return `---\ntitle: ${quoted(input.title)}\npublishedAt: ${quoted(input.date)}\nsummary: ${quoted(input.summary)}\n${draft}---\n`
 }
 
 /** 本地日期，格式与文章 frontmatter 一致。 */
