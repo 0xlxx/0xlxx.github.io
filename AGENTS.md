@@ -32,6 +32,7 @@
   并为每个路由生成带独立 head 的 HTML。
 - `bun run build:pages`：构建 GitHub Pages 版本（路由写成 `<route>/index.html`，其余与 `build` 相同）。
 - `bun run preview`：本地预览构建产物。
+- `bun run check:content`：内容兼容性检查（frontmatter 白名单、Obsidian 专有语法、图片/链接）。
 - `bun run typecheck`：运行 `tsc --noEmit`。
 - `bun run deploy`：构建并发布到 Cloudflare Workers Static Assets。
 - `bun run new "标题" [--summary "…"] [--publish]`：新建文章脚手架，默认草稿。
@@ -65,10 +66,13 @@
 - Obsidian vault 只覆盖 `content/`：文章在 `content/posts/`，图片在 `content/images/<文章名>/`，
   正文用相对路径 `../images/…`（预览可用）。站点仍从 `/images/…` 提供图片：开发时由
   `build/content-images.ts` 中间件映射，构建时拷进 `dist/images`。
-- `draft: 'true'` 的文章在生产构建会被 `readIndex` 过滤；开发服务器（`vite serve`）仍包含草稿，
-  方便本地预览。
+- `draft: true` 的文章在生产构建会被 `readIndex` 过滤；开发服务器（`vite serve`）仍包含草稿，
+  方便本地预览。`draft` 是布尔属性（Obsidian 复选框），不要再写成字符串。
 - 构建期由 `src/content/image-path.ts` 把 `../images/…` 归一为 `/images/…`，文章首图、
   og:image 和 `<noscript>` 回退都走这条规则。
+- 写作契约：只使用两端都原生支持的语法；`[[wikilink]]`、embed、callout、`==高亮==`、
+  `%%注释%%`、`^block-id`、行内 tag、Mermaid、原始 HTML 都禁止。Obsidian 打开
+  **Strict line breaks**，让单换行与 CommonMark 一致；发布前跑 `bun run check:content`。
 
 #### 字体子集
 

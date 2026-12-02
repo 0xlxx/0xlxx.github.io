@@ -24,6 +24,7 @@ bun run dev        # 开发服务器（Vite，默认 http://localhost:5173）
 bun run build      # 生产构建，产物在 dist/，并写出 sitemap.xml / rss.xml / robots.txt
 bun run build:pages # 构建 GitHub Pages 版本（路由写成目录下的 index.html）
 bun run preview    # 预览构建产物
+bun run check:content # 检查 frontmatter / Obsidian 专有语法 / 图片与链接
 bun run typecheck  # tsc --noEmit
 bun run deploy     # 构建并发布到 Cloudflare
 bun run new "标题" # 新建草稿（可加 --summary "摘要" / --publish 直接发布）
@@ -92,6 +93,19 @@ slug: 可选的-url-slug
 `slug` 缺省时用文件名。文章索引在构建期生成，正文在打开文章时才下载。
 默认创建的稿子带 `draft: true`：留在仓库但不发布（不进列表、RSS、sitemap 和静态路由），
 `bun run dev` 的本地预览仍能看到；写完后删掉这行，或用插件里的「切换草稿状态」发布。
+
+发布前跑一次内容检查：
+
+```bash
+bun run check:content
+```
+
+它只放行 Obsidian 和站点都原生支持的语法：标准 Markdown/GFM、表格、引用、代码、公式、脚注、
+图片和链接；会拦下 `[[wikilink]]`、`![[embed]]`、callout、`==高亮==`、`%%注释%%`、`^block-id`、
+行内 tag、Mermaid、原始 HTML，以及 frontmatter 里的列表/缩进续行。CI 也会在构建前跑这一步。
+
+Obsidian 侧建议打开 **设置 → 编辑器 → Strict line breaks**，让单换行按 CommonMark 变成空格；
+否则 Obsidian 默认会把单换行显示成 `<br>`，而站点会合并成一行。
 
 公式支持行内 `$…$` 与块级 `$$…$$`：KaTeX 只在文章真的含公式时才会被加载。
 

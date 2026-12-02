@@ -27,7 +27,7 @@ export function postFrontmatter(input: {
   date: string
   draft?: boolean
 }): string {
-  const draft = input.draft ? "draft: 'true'\n" : ''
+  const draft = input.draft ? "draft: true\n" : ''
   return `---\ntitle: ${quoted(input.title)}\npublishedAt: ${quoted(input.date)}\nsummary: ${quoted(input.summary)}\n${draft}---\n`
 }
 

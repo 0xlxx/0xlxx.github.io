@@ -1,8 +1,7 @@
 ---
 title: React Server Components (RSC)
 publishedAt: 2024-01-09
-summary: 介绍 React 服务端组件
-  - 译
+summary: '介绍 React 服务端组件（译）'
 ---
 
 > 原文地址：[Making Sense of React Server Components](https://www.joshwcomeau.com/react/server-components/)
